@@ -1228,3 +1228,5 @@ body {
 .about-sound-btn:active {
     transform: scale(0.95);
 }
+/* Fixed-header anchor offset */
+.section, .header { scroll-margin-top: 90px; }

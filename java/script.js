@@ -7,9 +7,6 @@ const SOCIAL_STATS = {
     instagram: { followers: 80,    label: 'followers' },
 };
 
-// Plus de réseaux fermés
-const CLOSED_NETWORKS = [];
-
 // Réseaux fermés temporairement (floutés)
 const CLOSED_NETWORKS = ['twitter', 'discord'];
 
@@ -64,71 +61,34 @@ function applyClosedCards() {
 //  Pour que ça marche : remplace CLIENT_ID par ton vrai Client-ID Twitch
 //  (créé sur dev.twitch.tv → Applications → Register → copie le Client ID)
 // ============================================================
-const TWITCH_USERNAME   = 'pligamstag';
-const TWITCH_CLIENT_ID  = 'TON_CLIENT_ID_ICI'; // ← à remplacer
+const TWITCH_USERNAME = 'pligamstag';
 
 async function checkTwitchLive() {
     const liveIndicator = document.getElementById('liveIndicator');
     const twitchFollowers = document.getElementById('twitch-followers');
-
-    // Si pas de vrai Client ID, on reste sur le mode aléatoire de fallback
-    if (TWITCH_CLIENT_ID === 'TON_CLIENT_ID_ICI') {
-        fallbackLive(liveIndicator);
-        return;
-    }
-
+    if (liveIndicator) liveIndicator.style.display = 'none';
     try {
-        // Récupère le token App (ne nécessite pas de connexion utilisateur)
-        const tokenRes = await fetch(
-            `https://id.twitch.tv/oauth2/token?client_id=${TWITCH_CLIENT_ID}&client_secret=&grant_type=client_credentials`,
-            { method: 'POST' }
-        );
-
-        // Vérifie si le stream est en direct
-        const streamRes = await fetch(
-            `https://api.twitch.tv/helix/streams?user_login=${TWITCH_USERNAME}`,
-            { headers: { 'Client-Id': TWITCH_CLIENT_ID, 'Authorization': `Bearer ${(await tokenRes.json()).access_token}` } }
-        );
-        const streamData = await streamRes.json();
-        const isLive = streamData.data && streamData.data.length > 0;
-
-        if (isLive) {
+        const res = await fetch('/.netlify/functions/twitch');
+        if (!res.ok) throw new Error('Twitch function unavailable');
+        const data = await res.json();
+        if (data.isLive && liveIndicator) {
             liveIndicator.style.display = 'flex';
-            const viewers = streamData.data[0].viewer_count;
-            liveIndicator.querySelector
-                ? liveIndicator.title = `${viewers.toLocaleString('fr-FR')} viewers en ce moment`
-                : null;
-        } else {
-            liveIndicator.style.display = 'none';
+            if (data.viewers) liveIndicator.title = `${Number(data.viewers).toLocaleString('fr-FR')} viewers en ce moment`;
         }
-
-        // Nombre de followers Twitch
-        const userRes = await fetch(
-            `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${streamData.data?.[0]?.user_id || ''}`,
-            { headers: { 'Client-Id': TWITCH_CLIENT_ID, 'Authorization': `Bearer ${(await tokenRes.json()).access_token}` } }
-        );
-        const userData = await userRes.json();
-        if (userData.total !== undefined && twitchFollowers) {
-            twitchFollowers.textContent = formatCount(userData.total) + ' abonnés';
+        if (twitchFollowers && Number.isFinite(data.followers)) {
+            twitchFollowers.textContent = formatCount(data.followers) + ' abonnés';
+        } else if (twitchFollowers) {
+            twitchFollowers.textContent = 'Communauté Twitch';
         }
-
     } catch (e) {
-        console.warn('Twitch API indisponible, mode fallback activé');
-        fallbackLive(liveIndicator);
-    }
-}
-
-function fallbackLive(indicator) {
-    if (Math.random() < 0.2) {
-        indicator.style.display = 'flex';
-        setTimeout(() => { indicator.style.display = 'none'; }, 4 * 60 * 60 * 1000);
+        if (twitchFollowers) twitchFollowers.textContent = 'Communauté Twitch';
     }
 }
 
 // ============================================================
 //  Initialisation des particules
 // ============================================================
-particlesJS('particles-js', {
+if (window.particlesJS) particlesJS('particles-js', {
     particles: {
         number: { value: 80, density: { enable: true, value_area: 800 } },
         color: { value: "#6a11cb" },
@@ -278,7 +238,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 observer.unobserve(entry.target);
             }
         });
-    }, { threshold: 0.5 });
+    }, { threshold: 0.2 });
 
     const apropos = document.querySelector('#apropos');
     if (apropos) observer.observe(apropos);
