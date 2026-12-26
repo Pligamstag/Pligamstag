@@ -1230,3 +1230,5 @@ body {
 }
 /* Fixed-header anchor offset */
 .section, .header { scroll-margin-top: 90px; }
+
+.game-card:not(.special-fortnite){cursor:default}
